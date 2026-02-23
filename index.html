@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MLHUD Institutional Repository</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --primary-blue: #1a3a6c;
+            --secondary-blue: #2c5aa0;
+            --accent-gold: #c5a059;
+            --border-color: #dee2e6;
+            --text-dark: #333;
+            --danger-red: #d9534f;
+            --member-purple: #6f42c1;
+            --sidebar-width: 280px;
+        }
+
+        body { font-family: 'Segoe UI', sans-serif; background: #f4f7f6; margin: 0; color: var(--text-dark); }
+        
+        /* Layout */
+        .top-nav { display: flex; justify-content: space-between; align-items: center; background: white; padding: 15px 40px; border-bottom: 1px solid var(--border-color); position: sticky; top: 0; z-index: 100; }
+        .main-wrapper { display: flex; max-width: 1600px; margin: 0 auto; min-height: calc(100vh - 75px); }
+
+        /* Sidebar */
+        .sidebar { width: var(--sidebar-width); background: white; border-right: 1px solid var(--border-color); padding: 30px 20px; flex-shrink: 0; }
+        .sidebar-title { font-size: 11px; font-weight: bold; color: #888; text-transform: uppercase; letter-spacing: 1.2px; margin: 25px 0 10px; border-bottom: 1px solid #eee; padding-bottom: 5px; }
+        .category-list { list-style: none; padding: 0; margin: 0; }
+        .category-item { padding: 10px 12px; border-radius: 6px; cursor: pointer; transition: 0.2s; margin-bottom: 4px; display: flex; align-items: center; color: var(--primary-blue); font-size: 14px; }
+        .category-item i { width: 20px; margin-right: 10px; }
+        .category-item:hover { background: #f0f4f8; }
+        .category-item.active { background: var(--primary-blue); color: white; }
+
+        /* Content Area */
+        .content-area { flex-grow: 1; padding: 30px 40px; }
+        .content-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .view-controls { display: flex; gap: 5px; background: #eee; padding: 4px; border-radius: 6px; }
+        .view-btn { padding: 6px 10px; border-radius: 4px; cursor: pointer; border: none; background: transparent; color: #666; }
+        .view-btn.active { background: white; color: var(--primary-blue); box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+
+        /* Document Cards & Tracking UI */
+        .document-grid { display: grid; gap: 20px; }
+        .document-grid.grid-view { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+        .document-grid.list-view { grid-template-columns: 1fr; }
+
+        .doc-card { background: white; border: 1px solid var(--border-color); border-radius: 8px; padding: 20px; display: flex; transition: 0.3s; position: relative; cursor: pointer; }
+        .doc-card:hover { border-color: var(--secondary-blue); transform: translateY(-2px); }
+        
+        /* Grid Specific */
+        .grid-view .doc-card { flex-direction: column; align-items: center; text-align: center; }
+        .grid-view .file-icon { font-size: 40px; margin-bottom: 15px; }
+
+        /* List Specific */
+        .list-view .doc-card { flex-direction: row; align-items: center; text-align: left; }
+        .list-view .file-icon { font-size: 24px; margin-right: 20px; }
+        .list-view .doc-info { flex-grow: 1; }
+
+        /* Stats Badges */
+        .tracker-bar { display: flex; gap: 15px; margin-top: 10px; font-size: 12px; color: #777; }
+        .tracker-item i { margin-right: 4px; }
+        
+        .format-badge { position: absolute; top: 10px; right: 10px; font-size: 10px; font-weight: bold; background: #f0f0f0; padding: 2px 6px; border-radius: 4px; }
+
+        /* Visibility Logic */
+        .admin-only, #memberVaultHeading, #memberSectionContainer { display: none !important; }
+        body.logged-in .admin-only { display: inline-block !important; }
+        body.logged-in #memberVaultHeading, body.logged-in #memberSectionContainer { display: block !important; }
+        body.logged-in .login-btn { display: none; }
+
+        /* Modals */
+        .modal-overlay { display: none; position: fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.6); z-index: 1000; justify-content:center; align-items:center; }
+        .modal { background: white; padding: 30px; border-radius: 12px; width: 450px; }
+        .btn { padding: 10px 18px; border-radius: 5px; cursor: pointer; border: none; font-weight: 600; }
+        .btn-primary { background: var(--primary-blue); color: white; }
+    </style>
+</head>
+<body>
+
+<div class="top-nav">
+    <h2 style="margin:0; color:var(--primary-blue)"><i class="fas fa-landmark"></i> MLHUD Institutional Repository</h2>
+    <div>
+        <button class="btn btn-outline login-btn" onclick="toggleModal('loginModal')">Staff Login</button>
+        <div class="admin-only">
+            <button class="btn btn-primary" onclick="toggleModal('uploadModal')">Upload Document</button>
+            <button class="btn btn-outline" onclick="handleLogout()">Logout</button>
+        </div>
+    </div>
+</div>
+
+<div class="main-wrapper">
+    <aside class="sidebar">
+        <div class="sidebar-title">Categories</div>
+        <ul class="category-list" id="sidebarCatList">
+            <li class="category-item active" onclick="filterByCategory('all', this)"><i class="fas fa-globe"></i> All Files</li>
+            <li class="category-item" onclick="filterByCategory('policy', this)"><i class="fas fa-file-shield"></i> Policies</li>
+            <li class="category-item" onclick="filterByCategory('report', this)"><i class="fas fa-chart-bar"></i> Reports</li>
+        </ul>
+    </aside>
+
+    <main class="content-area">
+        <div class="content-header">
+            <input type="text" id="repoSearch" placeholder="Search repository..." onkeyup="filterDocuments()" style="width: 300px; padding: 8px; border-radius: 5px; border: 1px solid #ddd;">
+            <div class="view-controls">
+                <button class="view-btn active" onclick="switchView('grid', this)"><i class="fas fa-th-large"></i></button>
+                <button class="view-btn" onclick="switchView('list', this)"><i class="fas fa-list"></i></button>
+            </div>
+        </div>
+
+        <h3 class="section-title">Public Documents</h3>
+        <div class="document-grid grid-view" id="mainGrid">
+            <div class="doc-card" onclick="incrementCounter(this, 'views')" data-title="Strategic Plan 2026" data-cat="policy" data-format="pdf">
+                <span class="format-badge">PDF</span>
+                <i class="fas fa-file-pdf file-icon" style="color: #e74c3c;"></i>
+                <div class="doc-info">
+                    <h4 class="doc-title">Strategic Plan 2026</h4>
+                    <div class="tracker-bar">
+                        <span class="tracker-item"><i class="far fa-eye"></i> <span class="view-count">124</span></span>
+                        <span class="tracker-item"><i class="fas fa-cloud-download-alt"></i> <span class="download-count">45</span></span>
+                    </div>
+                </div>
+                <div class="doc-actions" style="margin-left:auto; display:flex; align-items:center; gap:10px;">
+                    <button class="btn-primary" style="padding: 5px 10px; font-size: 12px;" onclick="incrementCounter(this.closest('.doc-card'), 'downloads'); event.stopPropagation();">Download</button>
+                    <button class="admin-only" style="background:none; border:none; color:red;" onclick="this.closest('.doc-card').remove(); updateStats();"><i class="fas fa-trash"></i></button>
+                </div>
+            </div>
+        </div>
+
+        <div id="memberSectionContainer">
+            <h3 class="section-title">Staff Internal Vault</h3>
+            <div class="document-grid grid-view" id="memberGrid"></div>
+        </div>
+    </main>
+</div>
+
+<div class="modal-overlay" id="uploadModal">
+    <div class="modal">
+        <h3>Upload Document</h3>
+        <input type="text" id="upTitle" placeholder="Document Title" style="width:100%; padding:10px; margin-bottom:15px; border:1px solid #ddd; border-radius:5px;">
+        <input type="file" id="upFile" style="margin-bottom:15px;">
+        <select id="upCat" style="width:100%; padding:10px; margin-bottom:15px;"><option value="policy">Policy</option><option value="report">Report</option></select>
+        <select id="upVisibility" style="width:100%; padding:10px; margin-bottom:15px;"><option value="public">Public</option><option value="member">Staff Only</option></select>
+        <button class="btn btn-primary" style="width:100%" onclick="handleUpload()">Upload</button>
+        <button class="btn btn-outline" style="width:100%; margin-top:10px;" onclick="toggleModal('uploadModal')">Cancel</button>
+    </div>
+</div>
+
+<div class="modal-overlay" id="loginModal">
+    <div class="modal">
+        <h3>Staff Authentication</h3>
+        <input type="password" id="accessCode" placeholder="Access Code" style="width:100%; padding:10px; margin-bottom:15px; border:1px solid #ddd; border-radius:5px;">
+        <button class="btn btn-primary" style="width:100%" onclick="handleLogin()">Login</button>
+    </div>
+</div>
+
+<script>
+    let currentCategory = 'all';
+
+    function toggleModal(id) {
+        const modal = document.getElementById(id);
+        modal.style.display = (modal.style.display === 'flex') ? 'none' : 'flex';
+    }
+
+    function handleLogin() {
+        document.body.classList.add('logged-in');
+        toggleModal('loginModal');
+    }
+
+    function handleLogout() {
+        document.body.classList.remove('logged-in');
+        location.reload();
+    }
+
+    function switchView(view, btn) {
+        document.querySelectorAll('.document-grid').forEach(g => g.className = `document-grid ${view}-view`);
+        document.querySelectorAll('.view-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+    }
+
+    function incrementCounter(card, type) {
+        const countSpan = card.querySelector(`.${type === 'views' ? 'view-count' : 'download-count'}`);
+        let count = parseInt(countSpan.innerText);
+        countSpan.innerText = count + 1;
+        
+        if(type === 'downloads') {
+            alert("Starting download...");
+        }
+    }
+
+    function handleUpload() {
+        const title = document.getElementById('upTitle').value;
+        const file = document.getElementById('upFile').files[0];
+        const visibility = document.getElementById('upVisibility').value;
+        const cat = document.getElementById('upCat').value;
+
+        if(!title || !file) return alert("Please provide title and file");
+
+        const ext = file.name.split('.').pop().toUpperCase();
+        const card = document.createElement('div');
+        card.className = 'doc-card';
+        card.onclick = function() { incrementCounter(this, 'views'); };
+        card.dataset.title = title;
+        card.dataset.cat = cat;
+        
+        card.innerHTML = `
+            <span class="format-badge">${ext}</span>
+            <i class="fas fa-file-alt file-icon" style="color: #3498db;"></i>
+            <div class="doc-info">
+                <h4 class="doc-title">${title}</h4>
+                <div class="tracker-bar">
+                    <span class="tracker-item"><i class="far fa-eye"></i> <span class="view-count">0</span></span>
+                    <span class="tracker-item"><i class="fas fa-cloud-download-alt"></i> <span class="download-count">0</span></span>
+                </div>
+            </div>
+            <div class="doc-actions" style="margin-left:auto; display:flex; align-items:center; gap:10px;">
+                <button class="btn-primary" style="padding: 5px 10px; font-size: 12px;" onclick="incrementCounter(this.closest('.doc-card'), 'downloads'); event.stopPropagation();">Download</button>
+                <button class="admin-only" style="background:none; border:none; color:red;" onclick="this.closest('.doc-card').remove(); event.stopPropagation();"><i class="fas fa-trash"></i></button>
+            </div>
+        `;
+
+        const target = (visibility === 'public') ? document.getElementById('mainGrid') : document.getElementById('memberGrid');
+        target.prepend(card);
+        toggleModal('uploadModal');
+    }
+
+    function filterByCategory(cat, el) {
+        currentCategory = cat;
+        document.querySelectorAll('.category-item').forEach(i => i.classList.remove('active'));
+        el.classList.add('active');
+        filterDocuments();
+    }
+
+    function filterDocuments() {
+        const q = document.getElementById('repoSearch').value.toLowerCase();
+        document.querySelectorAll('.doc-card').forEach(card => {
+            const matchesSearch = card.dataset.title.toLowerCase().includes(q);
+            const matchesCat = (currentCategory === 'all' || card.dataset.cat === currentCategory);
+            card.style.display = (matchesSearch && matchesCat) ? "flex" : "none";
+        });
+    }
+</script>
+</body>
+</html>
